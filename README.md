@@ -61,6 +61,13 @@ Full reference: https://airquality.xkdr.org/#docs
 * `station_id` is CPCB's site number (`site_103`) or the embassy id (`DS1010001`).
 * Each month file is sorted by station, pollutant and time, so Parquet readers skip most of a file when filtering on a station.
 
+## How to cite
+
+> Patnaik, A. (2026). *India Air Quality Database*. XKDR Forum. https://airquality.xkdr.org
+
+GitHub's "Cite this repository" button (from [`CITATION.cff`](CITATION.cff)) gives the same in APA and BibTeX.
+Please also credit the sources: the Central Pollution Control Board (CAAQM network) and the US Department of State via AirNow.
+
 ## Licence, attribution and warranty
 
 The data compilation is released under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/):
