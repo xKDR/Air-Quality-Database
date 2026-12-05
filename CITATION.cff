@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this data, please cite it as below, and credit its sources: the Central Pollution Control Board (CAAQM network) and the US Department of State via AirNow."
+type: dataset
+title: "India Air Quality Database"
+authors:
+  - family-names: Patnaik
+    given-names: Ayush
+    affiliation: XKDR Forum
+abstract: "Hourly pollutant readings from every station in India's CPCB continuous monitoring network (553 stations, 2009 onwards) and the five US Embassy and Consulate monitors, published as an API and as bulk Parquet files."
+url: "https://airquality.xkdr.org"
+repository-code: "https://github.com/xKDR/Air-Quality-Database"
+license: CC-BY-4.0
+keywords:
+  - air quality
+  - air pollution
+  - PM2.5
+  - India
+  - CPCB

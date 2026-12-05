@@ -313,17 +313,18 @@ done</code></pre></div>
   <div class="cols">
     <div>
       <p>If you use the data in a paper, report, story or product, cite the database and credit its two sources.</p>
-      <div class="code"><span class="lbl">Citation</span><pre style="white-space:pre-wrap"><code style="white-space:pre-wrap">XKDR Forum (2026). India Air Quality Database. ${escapeHtml(base)}</code></pre></div>
+      <div class="code"><span class="lbl">Citation</span><pre style="white-space:pre-wrap"><code style="white-space:pre-wrap">Patnaik, A. (2026). India Air Quality Database. XKDR Forum. ${escapeHtml(base)}</code></pre></div>
       <p class="small grey" style="margin-top:14px"><b>Sources:</b> Central Pollution Control Board (CPCB), Continuous Ambient Air Quality Monitoring network; US Department of State air quality monitors, via AirNow.</p>
     </div>
     <div>
-      <div class="code"><span class="lbl">BibTeX</span><pre><code>@misc{xkdr_aqi_2026,
-  author = {{XKDR Forum}},
-  title  = {India Air Quality Database},
-  year   = {2026},
-  url    = {${escapeHtml(base)}},
-  note   = {Hourly readings, CPCB CAAQM
-            and US Embassy monitors}
+      <div class="code"><span class="lbl">BibTeX</span><pre><code>@misc{patnaik_aqi_2026,
+  author    = {Patnaik, Ayush},
+  title     = {India Air Quality Database},
+  publisher = {XKDR Forum},
+  year      = {2026},
+  url       = {${escapeHtml(base)}},
+  note      = {Hourly readings, CPCB CAAQM
+               and US Embassy monitors}
 }</code></pre></div>
     </div>
   </div>
