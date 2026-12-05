@@ -65,6 +65,16 @@ export async function sendEmails(env: Env, emails: OutgoingEmail[], idempotencyK
   });
   if (!resp.ok) {
     const body = await resp.text().catch(() => "");
-    throw new Error(`Resend rejected the email (${resp.status}): ${body.slice(0, 300)}`);
+    throw new EmailError(resp.status, `Resend rejected the email (${resp.status}): ${body.slice(0, 300)}`);
+  }
+}
+
+/** A provider rejection. 4xx other than 429 means this email will never go through as it is; anything else may be transient. */
+export class EmailError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+  get permanent(): boolean {
+    return this.status >= 400 && this.status < 500 && this.status !== 429;
   }
 }

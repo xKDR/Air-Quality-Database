@@ -5,16 +5,19 @@
  *   - have used a key (a usage_daily row) at least CITATION_DELAY_DAYS ago,
  *   - have not had the email and have not unsubscribed,
  *   - do not own an admin key (the operator),
- * and sends at most CITATION_DAILY_LIMIT of them through Resend. The backlog of existing users drains at that rate,
+ * and sends at most CITATION_DAILY_LIMIT of them through Resend, one at a time. The backlog of existing users drains at that rate,
  * then the same job keeps up with new ones. Nothing is sent unless CITATION_EMAILS = "on" and Resend is configured.
  */
 import type { Env } from "./env";
 import { isoNow, randomToken, sha256hex } from "./crypto";
-import { canSendEmail, sendEmails, type OutgoingEmail } from "./email";
+import { canSendEmail, EmailError, sendEmails, type OutgoingEmail } from "./email";
 import { escapeHtml, html, json, readBody } from "./http";
 import { CITATION_TEXT, DOI_URL, messagePage } from "./pages";
 
-const DEFAULT_DAILY_LIMIT = 90;
+// Start low: a new sending domain earns its reputation slowly, and signup addresses are unverified.
+const DEFAULT_DAILY_LIMIT = 25;
+const MAX_DAILY_LIMIT = 45; // one Resend call per email; stays well inside Workers' per-invocation subrequest limit
+const SEND_GAP_MS = 600; // Resend's default rate limit is a few requests per second
 const DEFAULT_DELAY_DAYS = 3;
 
 interface Recipient {
@@ -23,7 +26,7 @@ interface Recipient {
   unsub_token: string | null;
 }
 
-const dailyLimit = (env: Env) => Math.min(100, Math.max(1, parseInt(env.CITATION_DAILY_LIMIT ?? "", 10) || DEFAULT_DAILY_LIMIT));
+const dailyLimit = (env: Env) => Math.min(MAX_DAILY_LIMIT, Math.max(1, parseInt(env.CITATION_DAILY_LIMIT ?? "", 10) || DEFAULT_DAILY_LIMIT));
 const delayDays = (env: Env) => Math.max(0, parseInt(env.CITATION_DELAY_DAYS ?? "", 10) || DEFAULT_DELAY_DAYS);
 const enabled = (env: Env) => env.CITATION_EMAILS === "on";
 const dayIso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString().slice(0, 10);
@@ -88,36 +91,69 @@ export function citationEmail(env: Env, to: string, name: string | null, token: 
   };
 }
 
-/** The daily job. Returns what it did, for logs and the admin route. */
-export async function runCitationEmails(env: Env): Promise<{ status: string; sent: number; eligible?: number }> {
+/**
+ * The daily job. Returns what it did, for logs and the admin route.
+ *
+ * At most one run a day: users are claimed (citation_email_at = now) before anything is sent, and a run that finds a claim
+ * dated today does nothing, so the cron and a manual run cannot both send. Each email is sent and recorded on its own,
+ * so one rejected address cannot hold up the rest: a permanent rejection is stored in citation_email_error and the user
+ * leaves the queue; a transient one (429, 5xx, network) releases the claims not yet sent and stops until tomorrow.
+ * A crash mid-run leaves claims in place: someone may miss the email, nobody gets it twice.
+ */
+export async function runCitationEmails(env: Env): Promise<{ status: string; sent: number; failed?: number; released?: number }> {
   if (!enabled(env)) return { status: "disabled (CITATION_EMAILS is not \"on\")", sent: 0 };
   if (!canSendEmail(env)) return { status: "email provider not configured", sent: 0 };
+
+  const today = dayIso(0);
+  const ranToday = await env.KEYS.prepare("SELECT 1 FROM users WHERE citation_email_at >= ? LIMIT 1").bind(today).first();
+  if (ranToday) return { status: `already ran today (${today})`, sent: 0 };
 
   const cutoff = dayIso(delayDays(env) * 86_400_000);
   const { results } = await env.KEYS.prepare(
     `SELECT u.email, u.name, u.unsub_token FROM users u WHERE ${ELIGIBLE_WHERE} ORDER BY u.created_at LIMIT ?`,
   ).bind(cutoff, dailyLimit(env)).all<Recipient>();
-  const batch = results ?? [];
-  if (batch.length === 0) return { status: "nothing to send", sent: 0, eligible: 0 };
+  let batch = results ?? [];
+  if (batch.length === 0) return { status: "nothing to send", sent: 0 };
 
-  // Give everyone an unsubscribe token before the email that carries it goes out.
-  const fresh = batch.filter((r) => !r.unsub_token);
-  for (const r of fresh) r.unsub_token = randomToken(24);
-  if (fresh.length) {
-    await env.KEYS.batch(fresh.map((r) =>
-      env.KEYS.prepare("UPDATE users SET unsub_token = ? WHERE email = ? AND unsub_token IS NULL").bind(r.unsub_token, r.email)));
+  // Claim everyone and give them an unsubscribe token before the email that carries it goes out.
+  const claimedAt = isoNow();
+  for (const r of batch) if (!r.unsub_token) r.unsub_token = randomToken(24);
+  await env.KEYS.batch(batch.map((r) => env.KEYS.prepare(
+    "UPDATE users SET citation_email_at = ?, unsub_token = coalesce(unsub_token, ?) WHERE email = ? AND citation_email_at IS NULL",
+  ).bind(claimedAt, r.unsub_token, r.email)));
+  // Send only to the users this run actually claimed (an overlapping run may have taken some), with their stored token.
+  const mine = await env.KEYS.prepare("SELECT email, name, unsub_token FROM users WHERE citation_email_at = ?").bind(claimedAt).all<Recipient>();
+  batch = mine.results ?? [];
+
+  let sent = 0;
+  const failed: { email: string; error: string }[] = [];
+  let released: string[] = [];
+  for (let i = 0; i < batch.length; i++) {
+    const r = batch[i];
+    try {
+      // Per-recipient idempotency key: a repeat within 24 h is a no-op at Resend.
+      await sendEmails(env, [citationEmail(env, r.email, r.name, r.unsub_token!)], `citation/${(await sha256hex(r.email)).slice(0, 40)}`);
+      sent++;
+    } catch (e) {
+      if (e instanceof EmailError && e.permanent) {
+        failed.push({ email: r.email, error: e.message.slice(0, 500) });
+      } else {
+        // Transient: put this one and everyone after it back in the queue, try again tomorrow.
+        console.error("[citation] stopping on transient error:", e instanceof Error ? e.message : String(e));
+        released = batch.slice(i).map((x) => x.email);
+        break;
+      }
+    }
+    if (i < batch.length - 1) await new Promise((res) => setTimeout(res, SEND_GAP_MS));
   }
 
-  const emails = batch.map((r) => citationEmail(env, r.email, r.name, r.unsub_token!));
-  // Same day, same recipients -> same key, so a retried cron run cannot send twice.
-  const idem = `citation/${dayIso(0)}/${(await sha256hex(batch.map((r) => r.email).join(","))).slice(0, 32)}`;
-  await sendEmails(env, emails, idem);
-
-  const now = isoNow();
-  await env.KEYS.batch(batch.map((r) =>
-    env.KEYS.prepare("UPDATE users SET citation_email_at = ? WHERE email = ?").bind(now, r.email)));
-  console.log(`[citation] sent ${batch.length} (cutoff ${cutoff})`);
-  return { status: "sent", sent: batch.length };
+  const updates = [
+    ...failed.map((f) => env.KEYS.prepare("UPDATE users SET citation_email_error = ? WHERE email = ?").bind(f.error, f.email)),
+    ...released.map((e) => env.KEYS.prepare("UPDATE users SET citation_email_at = NULL WHERE email = ? AND citation_email_at = ?").bind(e, claimedAt)),
+  ];
+  if (updates.length) await env.KEYS.batch(updates);
+  console.log(`[citation] sent ${sent}, failed ${failed.length}, released ${released.length} (cutoff ${cutoff})`);
+  return { status: released.length ? "stopped on a transient error; the rest are back in the queue" : "done", sent, failed: failed.length, released: released.length };
 }
 
 /** Counts for the admin route. */
@@ -125,7 +161,9 @@ export async function citationStatus(env: Env): Promise<Record<string, unknown>>
   const cutoff = dayIso(delayDays(env) * 86_400_000);
   const row = await env.KEYS.prepare(`SELECT
       (SELECT count(*) FROM users u WHERE ${ELIGIBLE_WHERE}) AS eligible_now,
-      (SELECT count(*) FROM users WHERE citation_email_at IS NOT NULL) AS sent,
+      (SELECT count(*) FROM users WHERE citation_email_at IS NOT NULL AND citation_email_error IS NULL) AS sent,
+      (SELECT count(*) FROM users WHERE citation_email_error IS NOT NULL) AS failed,
+      (SELECT max(citation_email_at) FROM users) AS last_run,
       (SELECT count(*) FROM users WHERE unsubscribed_at IS NOT NULL) AS unsubscribed`).bind(cutoff).first();
   return {
     enabled: enabled(env),
@@ -165,5 +203,6 @@ function unsubscribePage(env: Env, token: string): string {
   const action = `/unsubscribe?t=${encodeURIComponent(token)}`;
   // messagePage escapes its text, so its button row is swapped for the form.
   return messagePage(env, "Unsubscribe", "Stop emails about citing the India Air Quality Database? Your API key keeps working either way.")
+    .replace('<p class="eyebrow">Hmm</p>', '<p class="eyebrow">Email preferences</p>')
     .replace(/<div class="cta">[\s\S]*?<\/div>/, `<div class="cta"><form method="post" action="${escapeHtml(action)}"><button class="btn" type="submit">Unsubscribe</button></form></div>`);
 }

@@ -38,7 +38,7 @@ CONTACT_EMAIL = "admin@xkdr.org"
 # at most CITATION_DAILY_LIMIT a day, sent by the daily cron below. "on" to send. Replies go to CONTACT_EMAIL.
 CITATION_EMAILS = "off"
 CITATION_FROM = "\"Ayush Patnaik, XKDR Forum\" <data@airquality.xkdr.org>"
-CITATION_DAILY_LIMIT = "90"
+CITATION_DAILY_LIMIT = "25"   # max 45; raise once Resend shows a low bounce rate
 CITATION_DELAY_DAYS = "3"
 # Public demo key shown on the site: "demo" tier (10k rows/query, 300 req/min per IP, bulk files for DEMO_BULK_YEARS only). Change to rotate.
 DEMO_BULK_YEARS = "2024"
