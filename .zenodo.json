@@ -1,0 +1,16 @@
+{
+  "upload_type": "dataset",
+  "title": "India Air Quality Database",
+  "creators": [
+    { "name": "Patnaik, Ayush", "affiliation": "XKDR Forum" }
+  ],
+  "description": "<p>Hourly pollutant readings from every station in India's Central Pollution Control Board (CPCB) Continuous Ambient Air Quality Monitoring network (553 stations, 2009 onwards) and the five US Embassy and Consulate monitors in India, compiled into a single harmonised database. Published as an API and as bulk Parquet files at <a href=\"https://airquality.xkdr.org\">https://airquality.xkdr.org</a>.</p><p>This record archives the code that builds and serves the database. Values are published as received from the source networks, without gap filling, outlier removal or calibration.</p><p>Sources: Central Pollution Control Board (CPCB), CAAQM network; US Department of State air quality monitors, via AirNow.</p>",
+  "access_right": "open",
+  "license": "cc-by-4.0",
+  "keywords": ["air quality", "air pollution", "PM2.5", "PM10", "India", "CPCB", "CAAQM", "AirNow", "time series", "open data"],
+  "related_identifiers": [
+    { "identifier": "https://airquality.xkdr.org", "relation": "isSupplementedBy", "resource_type": "dataset" },
+    { "identifier": "https://github.com/xKDR/Air-Quality-Database", "relation": "isSupplementTo", "resource_type": "software" }
+  ],
+  "language": "eng"
+}
