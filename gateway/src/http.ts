@@ -59,7 +59,7 @@ export function corsHeaders(env: Env, req: Request): Record<string, string> {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, HEAD, OPTIONS",
     "access-control-allow-headers": "authorization, x-api-key, content-type",
-    "access-control-expose-headers": "x-row-count, x-truncated, x-query-ms, x-key-id, x-tier",
+    "access-control-expose-headers": "x-row-count, x-truncated, x-query-ms, x-key-id, x-tier, link",
     "access-control-max-age": "86400",
     vary: "origin",
   };

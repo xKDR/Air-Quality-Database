@@ -1,6 +1,9 @@
 import type { Env } from "./env";
 import { json } from "./http";
 import type { KeyRow } from "./keys";
+import { DOI_URL } from "./pages";
+
+const CITE_AS = `<${DOI_URL}>; rel="cite-as"`;
 
 const FILE_KEY_RE = /^v\d+\/[A-Za-z0-9_\-=./]+\.(parquet|json)$/;
 
@@ -27,6 +30,7 @@ export async function serveFile(req: Request, env: Env, key: string): Promise<Re
   h.set("etag", obj.httpEtag);
   h.set("accept-ranges", "bytes");
   h.set("cache-control", "private, max-age=300");
+  h.set("link", CITE_AS);
   if (!h.has("content-type")) h.set("content-type", key.endsWith(".json") ? "application/json" : "application/vnd.apache.parquet");
   if (!("body" in obj) || obj.body == null) {
     return new Response(null, { status: 304, headers: h }); // precondition (If-None-Match etc.) not met
@@ -72,5 +76,6 @@ export async function forwardToOrigin(req: Request, env: Env, caller: KeyRow): P
   const out = new Response(resp.body, { status: resp.status, headers: resp.headers });
   out.headers.delete("server");
   out.headers.set("cache-control", "private, no-store");
+  out.headers.set("link", CITE_AS);
   return out;
 }

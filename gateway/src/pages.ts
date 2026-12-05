@@ -9,6 +9,10 @@ import { LOGO_FULL, LOGO_MARK } from "./brand";
 import { escapeHtml } from "./http";
 
 export const GITHUB_URL = "https://github.com/xKDR/Air-Quality-Database";
+/** Zenodo concept DOI: resolves to the latest archived version. */
+export const DOI = "10.5281/zenodo.24869180";
+export const DOI_URL = `https://doi.org/${DOI}`;
+export const CITATION_TEXT = `Patnaik, A. (2026). India Air Quality Database. XKDR Forum. ${DOI_URL}`;
 export const COLAB_URL = "https://colab.research.google.com/github/xKDR/Air-Quality-Database/blob/main/india_air_quality_quickstart.ipynb";
 
 export interface Stats {
@@ -155,7 +159,25 @@ export function landingPage(env: Env, stats: Stats | null): string {
 </div>`
     : `<div class="stats"><div class="stat"><b>CPCB + US Embassy</b><span>sources</span></div><div class="stat"><b>2009 onwards</b><span>coverage</span></div><div class="stat"><b>Hourly</b><span>resolution</span></div></div>`;
 
-  return head("India Air Quality API · XKDR Forum") + header(env, "home") + `
+  const jsonld = `<script type="application/ld+json">${JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Dataset",
+    name: "India Air Quality Database",
+    description: "Hourly pollutant readings from every station in India's CPCB continuous monitoring network (2009 onwards) and the five US Embassy and Consulate monitors, as an API and bulk Parquet files.",
+    url: env.PUBLIC_URL,
+    identifier: DOI_URL,
+    sameAs: GITHUB_URL,
+    license: "https://creativecommons.org/licenses/by/4.0/",
+    isAccessibleForFree: true,
+    creator: { "@type": "Person", name: "Ayush Patnaik", affiliation: { "@type": "Organization", name: "XKDR Forum", url: "https://www.xkdr.org" } },
+    publisher: { "@type": "Organization", name: "XKDR Forum", url: "https://www.xkdr.org" },
+    citation: CITATION_TEXT,
+    keywords: ["air quality", "air pollution", "PM2.5", "India", "CPCB", "AirNow"],
+    spatialCoverage: { "@type": "Place", name: "India" },
+    temporalCoverage: "2009/..",
+    variableMeasured: ["PM2.5", "PM10", "NO2", "SO2", "O3", "CO"],
+  }).replace(/</g, "\\u003c")}</script>`;
+  return head("India Air Quality API · XKDR Forum", jsonld) + header(env, "home") + `
 <main class="wrap">
 <div class="hero">
   <div>
@@ -313,8 +335,9 @@ done</code></pre></div>
   <div class="cols">
     <div>
       <p>If you use the data in a paper, report, story or product, cite the database and credit its two sources.</p>
-      <div class="code"><span class="lbl">Citation</span><pre style="white-space:pre-wrap"><code style="white-space:pre-wrap">Patnaik, A. (2026). India Air Quality Database. XKDR Forum. ${escapeHtml(base)}</code></pre></div>
-      <p class="small grey" style="margin-top:14px"><b>Sources:</b> Central Pollution Control Board (CPCB), Continuous Ambient Air Quality Monitoring network; US Department of State air quality monitors, via AirNow.</p>
+      <div class="code"><span class="lbl">Citation</span><pre style="white-space:pre-wrap"><code style="white-space:pre-wrap">${escapeHtml(CITATION_TEXT)}</code></pre></div>
+      <p class="small grey" style="margin-top:14px">Archived on Zenodo: <a href="${DOI_URL}">doi:${DOI}</a>. The DOI always resolves to the latest version; each release also has its own.</p>
+      <p class="small grey"><b>Sources:</b> Central Pollution Control Board (CPCB), Continuous Ambient Air Quality Monitoring network; US Department of State air quality monitors, via AirNow.</p>
     </div>
     <div>
       <div class="code"><span class="lbl">BibTeX</span><pre><code>@misc{patnaik_aqi_2026,
@@ -322,6 +345,7 @@ done</code></pre></div>
   title     = {India Air Quality Database},
   publisher = {XKDR Forum},
   year      = {2026},
+  doi       = {${DOI}},
   url       = {${escapeHtml(base)}},
   note      = {Hourly readings, CPCB CAAQM
                and US Embassy monitors}
@@ -424,6 +448,7 @@ function cp(){var t=document.getElementById('key').textContent;navigator.clipboa
   "${escapeHtml(base)}/v1/meta"</code></pre></div>
     <div class="code"><span class="lbl">Then</span><pre><code>curl -H "Authorization: Bearer <span class="k">${escapeHtml(key.slice(0, 12))}…</span>" \\
   "${escapeHtml(base)}/v1/measurements?city=Delhi&amp;parameter=PM2.5&amp;start=2024-11-01&amp;end=2024-11-30&amp;agg=daily"</code></pre></div>
+    <div class="code"><span class="lbl">If you publish with it, cite</span><pre style="white-space:pre-wrap"><code style="white-space:pre-wrap">${escapeHtml(CITATION_TEXT)}</code></pre></div>
     <p class="small grey" style="margin-top:14px">Full reference: <a href="/#docs">endpoints</a> · <a href="/#examples">examples</a> · <a href="/v1/docs">interactive console</a></p>
   </div>
 </div>
