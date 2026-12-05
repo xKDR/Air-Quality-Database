@@ -10,6 +10,7 @@ data/
 .DS_Store
 gateway/node_modules/
 gateway/.wrangler/
+.wrangler/
 gateway/.dev.vars
 .ipynb_checkpoints/
 .env.example

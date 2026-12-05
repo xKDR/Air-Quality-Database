@@ -5,7 +5,9 @@
  *   GET  /health
  *   GET  /demo                 short screen-recording demo of the prompt-to-chart flow
  *   GET  /signup, POST /signup, GET /verify      self-serve API keys (SIGNUP_MODE: instant with Turnstile, email link, or request)
+ *   GET/POST /unsubscribe       stop the citation-request email (token link; RFC 8058 one-click)
  *   *    /admin/*              operator routes (ADMIN_SECRET)
+ *   cron                       daily citation-request emails (src/citation.ts)
  *   GET  /v1/docs, /v1/openapi.json              interactive docs, no key needed (IP rate-limited)
  *   GET  /v1/files/<key>       bulk Parquet from R2               (API key)
  *   GET  /v1/*                 forwarded to the query service     (API key)
@@ -13,6 +15,7 @@
 import type { Env } from "./env";
 import { isRequestMode } from "./env";
 import { handleAdmin } from "./admin";
+import { handleUnsubscribe, runCitationEmails } from "./citation";
 import { bearer, clientIp, corsHeaders, html, json, withHeaders } from "./http";
 import { allow, limiterFor, lookupKey, recordUsage, type KeyRow } from "./keys";
 import { adminPage, demoPage, landingPage, requestKeyPage, type Stats } from "./pages";
@@ -41,6 +44,7 @@ export default {
         if (req.method === "POST") return postSignup(req, env, ctx);
       }
       if (path === "/verify" && req.method === "GET") return getVerify(req, env);
+      if (path === "/unsubscribe" && (req.method === "GET" || req.method === "POST")) return handleUnsubscribe(req, env);
       if (path === "/admin" && req.method === "GET") return html(200, adminPage(env), { "x-robots-tag": "noindex" });
       if (path.startsWith("/admin/")) return handleAdmin(req, env);
 
@@ -52,6 +56,13 @@ export default {
       console.error("unhandled:", e);
       return withHeaders(json(500, { error: "internal_error" }), cors);
     }
+  },
+
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runCitationEmails(env).then(
+      (r) => console.log("[citation]", JSON.stringify(r)),
+      (e) => console.error("[citation] failed:", e instanceof Error ? e.message : String(e)),
+    ));
   },
 };
 

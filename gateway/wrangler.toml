@@ -12,6 +12,10 @@ workers_dev = true
 [observability]
 enabled = true
 
+# Daily at 04:30 UTC (10:00 IST): citation-request emails.
+[triggers]
+crons = ["30 4 * * *"]
+
 [vars]
 # Where this Worker is reachable (used in verification emails). Update after adding a custom domain.
 PUBLIC_URL = "https://airquality.xkdr.org"
@@ -23,10 +27,19 @@ TURNSTILE_SITE_KEY = "0x4AAAAAAEtvqbGpWy1AGIXz"
 # How people get keys. "instant": sign-up form + Cloudflare Turnstile (TURNSTILE_SITE_KEY / TURNSTILE_SECRET), key shown at once.
 # "request": they email CONTACT_EMAIL and you issue keys at /admin. "email": verification links, which needs EMAIL_PROVIDER below.
 SIGNUP_MODE = "instant"
-# Only used when SIGNUP_MODE = "email": "resend" (needs RESEND_API_KEY secret + verified sender domain) or "log".
+# "resend" (needs the RESEND_API_KEY secret and a verified sender domain) or "log" (nothing is sent).
+# Used for verification links when SIGNUP_MODE = "email", and for the citation-request email below.
+# Send from the airquality.xkdr.org subdomain, never the xkdr.org root: its reputation and DNS stay separate
+# from XKDR's own mail (Google Workspace, Brevo).
 EMAIL_PROVIDER = "log"
-EMAIL_FROM = "India Air Quality API <api@xkdr.org>"
+EMAIL_FROM = "India Air Quality API <api@airquality.xkdr.org>"
 CONTACT_EMAIL = "admin@xkdr.org"
+# Citation-request email (src/citation.ts): one per user, CITATION_DELAY_DAYS after they first use their key,
+# at most CITATION_DAILY_LIMIT a day, sent by the daily cron below. "on" to send. Replies go to CONTACT_EMAIL.
+CITATION_EMAILS = "off"
+CITATION_FROM = "\"Ayush Patnaik, XKDR Forum\" <data@airquality.xkdr.org>"
+CITATION_DAILY_LIMIT = "90"
+CITATION_DELAY_DAYS = "3"
 # Public demo key shown on the site: "demo" tier (10k rows/query, 300 req/min per IP, bulk files for DEMO_BULK_YEARS only). Change to rotate.
 DEMO_BULK_YEARS = "2024"
 DEMO_API_KEY = "aqi_demo_wbf92Qx21zX-Wa_Tg8Dx1nXe"

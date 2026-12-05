@@ -26,18 +26,45 @@ export async function sendVerifyEmail(env: Env, to: string, link: string): Promi
   </div>
 </div>`;
 
-  if (env.EMAIL_PROVIDER === "resend" && env.RESEND_API_KEY) {
-    const resp = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-      body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], subject, text, html }),
-    });
-    if (!resp.ok) {
-      const body = await resp.text().catch(() => "");
-      throw new Error(`Resend rejected the email (${resp.status}): ${body.slice(0, 300)}`);
-    }
+  if (canSendEmail(env)) {
+    await sendEmails(env, [{ from: env.EMAIL_FROM, to: [to], subject, text, html }]);
     return;
   }
   // "log" provider: the operator reads the link from `wrangler tail` and forwards it by hand.
   console.log(`[email:log] verification link for ${to}: ${link}`);
+}
+
+export interface OutgoingEmail {
+  from: string;
+  to: string[];
+  subject: string;
+  text: string;
+  html: string;
+  reply_to?: string;
+  headers?: Record<string, string>;
+}
+
+export const canSendEmail = (env: Env) => env.EMAIL_PROVIDER === "resend" && !!env.RESEND_API_KEY;
+
+/**
+ * Send through Resend: one email via /emails, several (up to 100) via /emails/batch, which accepts or rejects them together.
+ * idempotencyKey makes a retry with the same payload within 24 h a no-op instead of a second send.
+ */
+export async function sendEmails(env: Env, emails: OutgoingEmail[], idempotencyKey?: string): Promise<void> {
+  if (!canSendEmail(env)) throw new Error("email provider is not configured (EMAIL_PROVIDER=resend and RESEND_API_KEY)");
+  if (emails.length === 0) return;
+  if (emails.length > 100) throw new Error("Resend batches are limited to 100 emails");
+  const single = emails.length === 1;
+  const headers: Record<string, string> = { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" };
+  if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
+  const base = env.RESEND_BASE_URL || "https://api.resend.com"; // overridable for local tests only
+  const resp = await fetch(single ? `${base}/emails` : `${base}/emails/batch`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(single ? emails[0] : emails),
+  });
+  if (!resp.ok) {
+    const body = await resp.text().catch(() => "");
+    throw new Error(`Resend rejected the email (${resp.status}): ${body.slice(0, 300)}`);
+  }
 }

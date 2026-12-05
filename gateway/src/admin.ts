@@ -1,6 +1,8 @@
 import type { Env } from "./env";
 import { isoNow, timingSafeEqual } from "./crypto";
 import { bearer, json, readBody } from "./http";
+import { citationEmail, citationStatus, runCitationEmails } from "./citation";
+import { canSendEmail, sendEmails } from "./email";
 import { clearKeyCache, DEFAULT_TIER, isValidTier, issueKey, TIERS } from "./keys";
 
 function authorized(req: Request, env: Env): boolean {
@@ -16,6 +18,10 @@ function authorized(req: Request, env: Env): boolean {
  *   DELETE /admin/keys/:id          -> revoke
  *   GET    /admin/users?wants_upgrade=1
  *   GET    /admin/usage?days=7
+ *   GET    /admin/citation          -> citation-email status and counts
+ *   GET    /admin/citation/preview  -> the email as HTML
+ *   POST   /admin/citation/test     {to, name?}  -> send one copy (records nothing)
+ *   POST   /admin/citation/run      -> run the daily job now
  */
 export async function handleAdmin(req: Request, env: Env): Promise<Response> {
   if (!authorized(req, env)) return json(401, { error: "unauthorized" });
@@ -82,6 +88,23 @@ export async function handleAdmin(req: Request, env: Env): Promise<Response> {
       "FROM usage_daily u LEFT JOIN api_keys k ON k.id = u.key_id WHERE u.day >= ? GROUP BY u.key_id ORDER BY requests DESC LIMIT 500",
     ).bind(since).all();
     return json(200, { since, days, usage: results });
+  }
+
+  if (resource === "citation") {
+    if (req.method === "GET" && !id) return json(200, await citationStatus(env));
+    if (req.method === "GET" && id === "preview") {
+      const e = citationEmail(env, "someone@example.org", url.searchParams.get("name") || "Jane Doe", "preview-token-not-valid");
+      return new Response(e.html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
+    if (req.method === "POST" && id === "test") {
+      const b = await readBody(req);
+      const to = (b.to ?? "").trim();
+      if (!to.includes("@")) return json(400, { error: "to required" });
+      if (!canSendEmail(env)) return json(503, { error: "email provider not configured" });
+      await sendEmails(env, [citationEmail(env, to, b.name?.trim() || null, "test-link-not-valid")]);
+      return json(200, { sent_to: to });
+    }
+    if (req.method === "POST" && id === "run") return json(200, await runCitationEmails(env));
   }
 
   return json(404, { error: "not found" });

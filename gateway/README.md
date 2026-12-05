@@ -14,5 +14,23 @@ npm run migrate:remote && npm run deploy    # production
 npm run tail                                # live logs (verification links when EMAIL_PROVIDER=log)
 ```
 
-Routes: `/` docs · `/signup` · `/verify` · `/admin/*` · `/v1/files/<key>` (R2) · `/v1/*` (origin).
-Source layout: `src/index.ts` router → `signup.ts`, `admin.ts`, `proxy.ts`; `keys.ts` key store; `pages.ts` HTML.
+Routes: `/` docs · `/signup` · `/verify` · `/unsubscribe` · `/admin/*` · `/v1/files/<key>` (R2) · `/v1/*` (origin).
+Source layout: `src/index.ts` router → `signup.ts`, `admin.ts`, `proxy.ts`; `keys.ts` key store; `pages.ts` HTML; `citation.ts` citation-request email (daily cron).
+
+## Citation-request email
+
+A daily cron (04:30 UTC) emails each user once, `CITATION_DELAY_DAYS` after they first use their key, asking them to
+cite the database. At most `CITATION_DAILY_LIMIT` a day, so the backlog of existing users drains over several days.
+Operators (owners of an `admin` key) and unsubscribed users are skipped. Mail goes through Resend from the
+`airquality.xkdr.org` subdomain, so it never touches the `xkdr.org` root domain's own mail setup. Replies go to `CONTACT_EMAIL`.
+
+Turning it on: verify `airquality.xkdr.org` in Resend, `wrangler secret put RESEND_API_KEY`, set
+`EMAIL_PROVIDER = "resend"` and `CITATION_EMAILS = "on"`, run `npm run migrate:remote`, deploy.
+
+```bash
+A="Authorization: Bearer $ADMIN_SECRET"
+curl -H "$A" https://airquality.xkdr.org/admin/citation                    # status: eligible, sent, unsubscribed
+curl -H "$A" https://airquality.xkdr.org/admin/citation/preview > p.html   # the email as HTML
+curl -H "$A" -d to=you@example.org https://airquality.xkdr.org/admin/citation/test   # one copy, records nothing
+curl -H "$A" -X POST https://airquality.xkdr.org/admin/citation/run        # today's batch now instead of at 04:30
+```
