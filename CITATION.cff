@@ -2,6 +2,7 @@ cff-version: 1.2.0
 message: "If you use this data, please cite it as below, and credit its sources: the Central Pollution Control Board (CAAQM network) and the US Department of State via AirNow."
 type: dataset
 title: "India Air Quality Database"
+doi: 10.5281/zenodo.24869180
 authors:
   - family-names: Patnaik
     given-names: Ayush

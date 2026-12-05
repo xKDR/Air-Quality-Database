@@ -1,5 +1,7 @@
 # India Air Quality Database
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24869180.svg)](https://doi.org/10.5281/zenodo.24869180)
+
 Hourly pollutant readings from every station in India's CPCB continuous monitoring network (553 stations,
 2009 onwards) and the five US Embassy and Consulate monitors, published by [XKDR Forum](https://www.xkdr.org)
 as an API and as bulk Parquet files.
@@ -63,7 +65,7 @@ Full reference: https://airquality.xkdr.org/#docs
 
 ## How to cite
 
-> Patnaik, A. (2026). *India Air Quality Database*. XKDR Forum. https://airquality.xkdr.org
+> Patnaik, A. (2026). *India Air Quality Database*. XKDR Forum. https://doi.org/10.5281/zenodo.24869180
 
 GitHub's "Cite this repository" button (from [`CITATION.cff`](CITATION.cff)) gives the same in APA and BibTeX.
 Please also credit the sources: the Central Pollution Control Board (CAAQM network) and the US Department of State via AirNow.
